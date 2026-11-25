@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17372d">
+  <title>Monitor Ar · Qualidade do ar</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-air" viewBox="0 0 24 24"><path d="M3 8h12a2.5 2.5 0 1 0-2.5-2.5M2 12h18a2 2 0 1 1-2 2M4 16h8a2.5 2.5 0 1 1-2.5 2.5"/></symbol>
+    <symbol id="i-particles" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="6" cy="5" r="1.5"/><circle cx="19" cy="8" r="1.5"/><circle cx="5" cy="15" r="1.5"/><circle cx="16" cy="19" r="1.5"/></symbol>
+    <symbol id="i-temp" viewBox="0 0 24 24"><path d="M9 14.8V5a3 3 0 0 1 6 0v9.8a5 5 0 1 1-6 0Z"/><path d="M12 9v8"/><circle cx="12" cy="18" r="1"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 2.8C9.4 6.6 5.5 10.7 5.5 14.5a6.5 6.5 0 0 0 13 0c0-3.8-3.9-7.9-6.5-11.7Z"/><path d="M8.5 14.5a3.5 3.5 0 0 0 3.5 3.5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5l3 1.8"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><path d="M6 4h8l4 4v12H6zM9 4v5m3-5v5m3-3v3"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M9 18a3 3 0 0 0 6 0M7.5 9.5a4.5 4.5 0 0 1 9 0c0 3.5 1 4.5 2 5.5h-13c1-1 2-2 2-5.5Z"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3.5v11m-4-4 4 4 4-4M4.5 15.5V20h15v-4.5"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5m0-8v.2"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand">
+        <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-air"/></svg></span>
+        <span>Monitor Ar</span>
+      </div>
+      <p id="connection" class="connection" role="status" data-state="pending">
+        <span class="connection-dot" aria-hidden="true"></span><span id="connection-label">Conectando</span>
+      </p>
+    </div>
+  </header>
+
+  <main class="wrap page">
+    <p class="notice notice-demo" id="demo-notice" hidden>
+      <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
+      <span><strong>Modo demonstração</strong> · Leituras simuladas</span>
+    </p>
+
+    <header class="page-heading">
+      <div>
+        <h1>Qualidade do ar</h1>
+        <p>Monitoramento de partículas, temperatura e umidade.</p>
+      </div>
+      <div class="page-actions">
+        <a id="download" class="download" role="link" download="historico.csv" aria-disabled="true" aria-describedby="sd-state">
+          <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> Baixar CSV do cartão
+        </a>
+        <p class="update-time" id="update-time">Aguardando primeira leitura</p>
+      </div>
+    </header>
+
+    <p class="notice notice-connection" id="connection-notice" hidden>
+      <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
+      <span id="connection-message"></span>
+    </p>
+
+    <section class="overview" aria-label="Leituras dos sensores">
+      <article class="primary-reading" aria-labelledby="pm25-title">
+        <div class="primary-top">
+          <div class="metric-name">
+            <span class="metric-icon"><svg class="icon" aria-hidden="true"><use href="#i-particles"/></svg></span>
+            <div><h2 id="pm25-title">PM2,5</h2><p>Partículas finas</p></div>
+          </div>
+          <p id="band-status" class="band-status" data-band="indisponivel">Aguardando</p>
+        </div>
+        <p class="reading reading-primary"><span id="metric-pm25">—</span> <span class="unit">µg/m³</span></p>
+        <ul class="band-scale" aria-label="Faixas do projeto para PM2,5 instantâneo">
+          <li data-band="baixa"><strong>Baixa</strong><span>&lt; 15</span></li>
+          <li data-band="atencao"><strong>Atenção</strong><span>15 a &lt; 35</span></li>
+          <li data-band="alta"><strong>Alta</strong><span>≥ 35</span></li>
+        </ul>
+        <p class="band-caption">Faixas do projeto · concentração instantânea</p>
+      </article>
+
+      <div class="secondary-readings">
+        <article class="metric-card" aria-labelledby="pm1-title">
+          <div class="metric-name">
+            <span class="metric-icon"><svg class="icon" aria-hidden="true"><use href="#i-particles"/></svg></span>
+            <h2 id="pm1-title">PM1,0</h2>
+          </div>
+          <p class="reading"><span id="metric-pm1">—</span> <span class="unit">µg/m³</span></p>
+        </article>
+        <article class="metric-card" aria-labelledby="pm10-title">
+          <div class="metric-name">
+            <span class="metric-icon"><svg class="icon" aria-hidden="true"><use href="#i-particles"/></svg></span>
+            <h2 id="pm10-title">PM10</h2>
+          </div>
+          <p class="reading"><span id="metric-pm10">—</span> <span class="unit">µg/m³</span></p>
+        </article>
+        <article class="metric-card" aria-labelledby="temperature-title">
+          <div class="metric-name">
+            <span class="metric-icon metric-icon-temp"><svg class="icon" aria-hidden="true"><use href="#i-temp"/></svg></span>
+            <h2 id="temperature-title">Temperatura</h2>
+          </div>
+          <p class="reading"><span id="metric-temperatura">—</span> <span class="unit">°C</span></p>
+        </article>
+        <article class="metric-card" aria-labelledby="humidity-title">
+          <div class="metric-name">
+            <span class="metric-icon metric-icon-water"><svg class="icon" aria-hidden="true"><use href="#i-drop"/></svg></span>
+            <h2 id="humidity-title">Umidade</h2>
+          </div>
+          <p class="reading"><span id="metric-umidade">—</span> <span class="unit">%</span></p>
+        </article>
+      </div>
+    </section>
+
+    <div class="detail-grid">
+      <section class="panel trend" aria-labelledby="trend-title">
+        <header class="trend-head">
+          <div><h2 id="trend-title">Evolução das leituras</h2><p>Histórico desta sessão</p></div>
+          <div class="trend-controls">
+            <label class="control"><span class="sr-only">Métrica do gráfico</span>
+              <select id="chart-metric">
+                <option value="pm25">PM2,5</option>
+                <option value="pm1">PM1,0</option>
+                <option value="pm10">PM10</option>
+                <option value="temperatura">Temperatura</option>
+                <option value="umidade">Umidade</option>
+              </select>
+            </label>
+            <label class="control"><span class="sr-only">Período do gráfico</span>
+              <select id="chart-window">
+                <option value="1" selected>Último minuto</option>
+                <option value="5">Últimos 5 min</option>
+                <option value="15">Últimos 15 min</option>
+              </select>
+            </label>
+          </div>
+        </header>
+        <div class="chart-legend">
+          <span class="legend-line" aria-hidden="true"></span>
+          <span id="chart-legend">PM2,5 · µg/m³</span>
+        </div>
+        <div class="chart-frame">
+          <canvas id="chart" role="img" aria-label="Gráfico de PM2,5" aria-describedby="chart-summary"></canvas>
+          <p class="chart-empty" id="chart-empty">Aguardando leituras de PM2,5</p>
+        </div>
+        <p class="chart-summary" id="chart-summary">As leituras aparecem conforme chegam ao painel.</p>
+        <details class="recent">
+          <summary>Ver leituras recentes <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+          <table>
+            <thead><tr><th scope="col">Hora de recebimento</th><th scope="col" id="recent-metric">PM2,5 (µg/m³)</th></tr></thead>
+            <tbody id="recent-rows"><tr><td colspan="2">Aguardando leituras</td></tr></tbody>
+          </table>
+        </details>
+      </section>
+
+      <aside class="panel device" aria-labelledby="device-title">
+        <header><h2 id="device-title">Estado do dispositivo</h2></header>
+        <dl class="device-list">
+          <div class="device-row">
+            <dt><svg class="icon" aria-hidden="true"><use href="#i-particles"/></svg> PMS5003</dt>
+            <dd id="pms-state">Aguardando</dd>
+          </div>
+          <div class="device-row">
+            <dt><svg class="icon" aria-hidden="true"><use href="#i-temp"/></svg> AM2302</dt>
+            <dd id="dht-state">Aguardando</dd>
+          </div>
+          <div class="device-row">
+            <dt><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg> Relógio RTC</dt>
+            <dd id="rtc-state">Aguardando</dd>
+          </div>
+          <div class="device-row">
+            <dt><svg class="icon" aria-hidden="true"><use href="#i-card"/></svg> Cartão SD</dt>
+            <dd id="sd-state">Aguardando</dd>
+          </div>
+          <div class="device-row">
+            <dt><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg> Alerta sonoro</dt>
+            <dd id="buzzer-state">Aguardando</dd>
+          </div>
+        </dl>
+        <p class="device-note" id="rtc-note">Hora do registro no RTC: —</p>
+      </aside>
+    </div>
+    <noscript><p class="notice notice-connection">Ative o JavaScript para acompanhar as leituras do ESP32.</p></noscript>
+  </main>
+</body>
+</html>
