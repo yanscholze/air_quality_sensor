@@ -5,16 +5,14 @@ const intervalMs = 3_000;
 const staleAfterMs = 12_000;
 const historyMs = 15 * 60_000;
 const demo = new URLSearchParams(location.search).get('demo') === '1';
-const bands = { baixa: 'Baixa', atencao: 'Atenção', alta: 'Alta', indisponivel: 'Sem leitura' };
+const bands = { dentro: 'Dentro da faixa', fora: 'Fora da faixa', indisponivel: 'Sem leitura' };
+const sensors = { bme280: 'BME280', bmp280: 'BMP280', indisponivel: 'Não detectado' };
 const metrics = {
-  pm25: { label: 'PM2,5', unit: 'µg/m³', color: '#287355', decimals: 0 },
-  pm1: { label: 'PM1,0', unit: 'µg/m³', color: '#376d61', decimals: 0 },
-  pm10: { label: 'PM10', unit: 'µg/m³', color: '#637931', decimals: 0 },
-  temperatura: { label: 'Temperatura', unit: '°C', color: '#945033', decimals: 1 },
-  umidade: { label: 'Umidade', unit: '%', color: '#2c7586', decimals: 1 },
+  temperatura: { label: 'Temperatura', unit: '°C', color: '#945033' },
+  pressao: { label: 'Pressão', unit: 'hPa', color: '#287355' },
+  umidade: { label: 'Umidade', unit: '%', color: '#2c7586' },
 };
 const connectionLabels = { pending: 'Conectando', live: 'Conectado', stale: 'Dados sem atualização', offline: 'Sem conexão' };
-const deviceFields = ['pms-state', 'dht-state', 'rtc-state', 'sd-state', 'buzzer-state'];
 const bandItems = document.querySelectorAll('.band-scale li');
 const chart = get('chart');
 const context = chart.getContext('2d');
@@ -24,12 +22,11 @@ const state = { latest: null, series: [], connection: 'pending', gap: false };
 
 const clock = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const shortClock = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
-const whole = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
 const decimal = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const axisNumber = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 
-function formatMetric(value, metric) {
-  return value === null ? '—' : (metric.decimals === 1 ? decimal : whole).format(value);
+function formatMetric(value) {
+  return value === null ? '—' : decimal.format(value);
 }
 
 function setText(id, text) {
@@ -46,25 +43,24 @@ function normalize(data) {
   if (!data || !Number.isSafeInteger(data.sequencia) || data.sequencia < 0) {
     throw new Error('Resposta sem sequência válida');
   }
+  if (!Object.hasOwn(sensors, data.sensor)) {
+    throw new Error('Resposta sem modelo de sensor válido');
+  }
 
-  const sample = {
+  const detected = data.sensor !== 'indisponivel';
+  const temperature = detected && Number.isFinite(data.temperatura) ? data.temperatura : null;
+  const address = detected && (data.endereco === '0x76' || data.endereco === '0x77') ? data.endereco : null;
+  return {
     sequencia: data.sequencia,
-    hora: typeof data.hora === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(data.hora) ? data.hora : null,
-    pms: data.pms,
-    rtc: data.rtc === true,
-    sd: data.sd === true,
-    silenciado: data.silenciado === true,
+    sensor: data.sensor,
+    endereco: address,
+    temperatura: temperature,
+    pressao: detected && Number.isFinite(data.pressao) ? data.pressao : null,
+    umidade: data.sensor === 'bme280' && Number.isFinite(data.umidade) ? data.umidade : null,
+    faixa: temperature !== null && Object.hasOwn(bands, data.faixa) ? data.faixa : 'indisponivel',
     arrival: performance.now(),
     receivedAt: Date.now(),
   };
-
-  for (const key of Object.keys(metrics)) {
-    const value = data[key];
-    sample[key] = Number.isFinite(value) ? value : null;
-  }
-
-  sample.faixa = sample.pm25 !== null && Object.hasOwn(bands, data.faixa) ? data.faixa : 'indisponivel';
-  return sample;
 }
 
 function setConnection(connection, message = '') {
@@ -79,24 +75,21 @@ function renderReadings() {
   const sample = state.latest;
   const live = state.connection === 'live';
   const band = live ? sample.faixa : 'indisponivel';
-  const bandLabel = live && sample.pms === 'aquecendo' ? 'Aquecendo' : bands[band];
   get('band-status').dataset.band = band;
-  setText('band-status', live ? bandLabel : (sample ? 'Última leitura' : 'Aguardando'));
+  setText('band-status', live ? bands[band] : (sample ? 'Última leitura' : 'Aguardando'));
 
   for (const item of bandItems) {
     if (item.dataset.band === band) item.setAttribute('aria-current', 'true');
     else item.removeAttribute('aria-current');
   }
 
-  for (const [key, metric] of Object.entries(metrics)) {
-    setText(`metric-${key}`, formatMetric(sample?.[key] ?? null, metric));
+  for (const key of Object.keys(metrics)) {
+    setText(`metric-${key}`, formatMetric(sample?.[key] ?? null));
   }
 
-  const download = get('download');
-  const canDownload = live && sample.sd;
-  download.setAttribute('aria-disabled', String(!canDownload));
-  if (canDownload) download.setAttribute('href', '/historico.csv');
-  else download.removeAttribute('href');
+  setText('sensor-model', sample ? sensors[sample.sensor] : '—');
+  setText('sensor-address', sample?.endereco ?? '—');
+  get('humidity-note').hidden = sample?.sensor !== 'bmp280';
 
   if (!sample) {
     setText('update-time', 'Aguardando primeira leitura');
@@ -106,23 +99,15 @@ function renderReadings() {
   }
 
   if (!live) {
-    const unmapped = state.connection === 'pending' ? 'Aguardando' : 'Sem atualização';
-    for (const id of deviceFields) deviceStatus(id, unmapped);
-    setText('rtc-note', `Hora do registro no RTC: ${sample?.hora?.slice(11) ?? '—'}`);
+    const label = state.connection === 'pending' ? 'Aguardando' : 'Sem atualização';
+    deviceStatus('sensor-state', label);
     return;
   }
 
-  if (sample.pms === 'ok') deviceStatus('pms-state', 'Respondendo', 'ok');
-  else if (sample.pms === 'aquecendo') deviceStatus('pms-state', 'Aquecendo', 'warning');
-  else deviceStatus('pms-state', 'Sem dados', 'warning');
-
-  const bothClimate = sample.temperatura !== null && sample.umidade !== null;
-  const someClimate = sample.temperatura !== null || sample.umidade !== null;
-  deviceStatus('dht-state', bothClimate ? 'Respondendo' : (someClimate ? 'Leitura parcial' : 'Sem leitura'), bothClimate ? 'ok' : 'warning');
-  deviceStatus('rtc-state', sample.rtc ? 'Hora válida' : 'Sem hora válida', sample.rtc ? 'ok' : 'warning');
-  deviceStatus('sd-state', sample.sd ? 'Disponível' : 'Indisponível', sample.sd ? 'ok' : 'warning');
-  deviceStatus('buzzer-state', sample.silenciado ? 'Silenciado' : 'Habilitado', sample.silenciado ? 'warning' : 'ok');
-  setText('rtc-note', `Hora do registro no RTC: ${sample.rtc && sample.hora ? sample.hora.slice(11) : '—'}`);
+  const available = Object.keys(metrics).filter((key) => sample[key] !== null).length;
+  const expected = sample.sensor === 'bmp280' ? 2 : 3;
+  if (available === expected) deviceStatus('sensor-state', 'Recebendo', 'ok');
+  else deviceStatus('sensor-state', available ? 'Leitura parcial' : 'Sem leitura', 'warning');
 }
 
 function trimHistory(now) {
@@ -160,7 +145,7 @@ async function poll() {
   } catch {
     state.gap = true;
     const message = demo ? 'O servidor de demonstração está indisponível. O painel tentará reconectar.' :
-      'Confira a conexão com a rede do ESP32. O painel tentará reconectar.';
+      'Confira a conexão com a rede MonitorAr-UNO-R4. O painel tentará reconectar.';
     setConnection('offline', message);
   } finally {
     clearTimeout(timeout);
@@ -173,16 +158,12 @@ async function poll() {
 
 function chartBounds(values, key) {
   if (key === 'umidade') return [0, 100];
-  if (key === 'temperatura') {
-    const low = values.length ? Math.floor((Math.min(...values) - 1) / 4) * 4 : 16;
-    const high = values.length ? Math.max(low + 4, Math.ceil((Math.max(...values) + 1) / 4) * 4) : 32;
-    return [low, high];
-  }
-
-  const maximum = Math.max(20, ...values);
-  const magnitude = 10 ** Math.floor(Math.log10(maximum / 4));
-  const scale = [1, 2, 5, 10].find((step) => step * magnitude >= maximum / 4);
-  return [0, scale * magnitude * 4];
+  const pressure = key === 'pressao';
+  if (!values.length) return pressure ? [1000, 1020] : [16, 32];
+  const step = pressure ? 2 : 4;
+  const low = Math.floor((Math.min(...values) - 1) / step) * step;
+  const high = Math.max(low + step, Math.ceil((Math.max(...values) + 1) / step) * step);
+  return [low, high];
 }
 
 function chartSegments(samples, key) {
@@ -281,7 +262,7 @@ function renderRecent(samples, metric, key) {
   for (const sample of samples.slice(-8).reverse()) {
     const row = rows.appendChild(document.createElement('tr'));
     row.insertCell().textContent = clock.format(sample.receivedAt);
-    row.insertCell().textContent = formatMetric(sample[key], metric);
+    row.insertCell().textContent = formatMetric(sample[key]);
   }
 
   if (!rows.childNodes.length) {
@@ -302,14 +283,16 @@ function renderHistory() {
   const values = samples.map((sample) => sample[key]).filter((value) => value !== null);
   const empty = get('chart-empty');
   empty.hidden = values.length > 0;
-  setText('chart-empty', state.latest ? `Sem leituras recentes de ${metric.label}` : `Aguardando leituras de ${metric.label}`);
+  const humidityUnsupported = key === 'umidade' && state.latest?.sensor === 'bmp280';
+  const emptyMessage = state.latest ? `Sem leituras recentes de ${metric.label.toLowerCase()}` : `Aguardando leituras de ${metric.label.toLowerCase()}`;
+  setText('chart-empty', humidityUnsupported ? 'O BMP280 não mede umidade.' : emptyMessage);
   get('chart').setAttribute('aria-label', `Gráfico de ${metric.label}`);
   get('chart-legend').parentElement.style.setProperty('--chart-color', metric.color);
   setText('chart-legend', `${metric.label} · ${metric.unit}`);
 
   if (values.length) {
-    const low = formatMetric(Math.min(...values), metric);
-    const high = formatMetric(Math.max(...values), metric);
+    const low = formatMetric(Math.min(...values));
+    const high = formatMetric(Math.max(...values));
     const count = values.length === 1 ? '1 leitura' : `${values.length} leituras`;
     setText('chart-summary', `${count} · Mín. ${low} ${metric.unit} · Máx. ${high} ${metric.unit}`);
   } else {
@@ -320,18 +303,14 @@ function renderHistory() {
   renderRecent(samples, metric, key);
 }
 
-if (demo) {
-  get('demo-notice').hidden = false;
-  const download = get('download');
-  download.lastChild.textContent = ' Baixar CSV de exemplo';
-}
+if (demo) get('demo-notice').hidden = false;
 
 metricControl.addEventListener('change', renderHistory);
 periodControl.addEventListener('change', renderHistory);
 window.addEventListener('resize', renderHistory);
 
 if (location.protocol === 'file:') {
-  setConnection('offline', 'Abra o painel pelo endereço HTTP do ESP32 ou pelo servidor de demonstração.');
+  setConnection('offline', 'Conecte-se à rede MonitorAr-UNO-R4 e abra http://192.168.4.1/ ou execute o servidor de demonstração.');
   renderReadings();
   renderHistory();
 } else {

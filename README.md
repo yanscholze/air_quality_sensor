@@ -1,27 +1,34 @@
 # Monitor Ar
 
-Protótipo acadêmico de um monitor de poeira com ESP32. O PMS5003 mede a concentração de partículas (PM1.0, PM2.5 e PM10). O AM2302 mede temperatura e umidade. O equipamento mostra as leituras na tela, sinaliza a faixa de PM2.5 com LEDs e buzzer e grava um histórico no cartão microSD.
+Monitor ambiental com **Arduino UNO R4 WiFi**, um módulo **BME280 ou BMP280** e dois LEDs. A placa identifica o sensor pelo barramento I²C e serve um painel web local com temperatura e pressão. Quando o sensor é um BME280, o painel também mostra umidade relativa.
 
-## Experimente enquanto monta o circuito
+## Monte e conecte
 
-Na pasta do projeto, rode o comando abaixo e abra [a demonstração no navegador](http://127.0.0.1:8000/?demo=1). Basta ter Python 3. A demonstração usa leituras simuladas.
+1. Use **A4 para SDA** e **A5 para SCL** no barramento principal da UNO R4 WiFi. Para um módulo de 3,3 V ou sem compatibilidade de 5 V confirmada, use um conversor de nível bidirecional I²C. Ligue o LED verde em **D4** e o vermelho em **D5**, cada um com resistor de **560 Ω**. [Manual de montagem](guias/01-manual-de-uso.md#2-monte-o-circuito) · [Guia visual](guias/03-guia-visual-de-montagem.pdf)
+2. No Arduino IDE, instale **Arduino UNO R4 Boards** e as bibliotecas **Adafruit BME280 Library** e **Adafruit BMP280 Library** com suas dependências. Abra [MonitorAr.ino](firmware/MonitorAr/MonitorAr.ino) e grave por USB-C. [Passo a passo da gravação](guias/01-manual-de-uso.md#3-grave-o-firmware)
+3. Conecte o celular ou computador à rede **`MonitorAr-UNO-R4`**, com a senha **`monitorar123`**. O painel funciona nessa rede local e atualiza as leituras aproximadamente a cada 3 segundos. [Abrir o painel](http://192.168.4.1/)
+
+O LED verde indica temperatura entre **18 e 28 °C**, incluindo os dois limites. O vermelho indica temperatura fora dessa faixa. Essa regra é didática. A matriz da placa mostra a umidade arredondada com BME280 ou a temperatura arredondada com BMP280.
+
+## Experimente no computador
+
+Com Python 3, rode o comando abaixo na pasta do projeto. O painel identifica os dados simulados. [Abrir a demonstração](http://127.0.0.1:8000/?demo=1)
 
 ```bash
 python3 ferramentas/demo.py
 ```
 
-Com o firmware gravado, conecte o celular ou computador à rede **MonitorAr-ESP32**, use a senha **`monitorar32`** e abra [o painel do equipamento](http://192.168.4.1/). O ESP32 hospeda o painel e atualiza os dados a cada 3 segundos. A rede do equipamento funciona sem internet.
+Para simular um BMP280, acrescente `--sensor bmp280` ao comando.
 
 ## Arquivos
 
-| Arquivo ou pasta | Conteúdo |
+| Arquivo | Conteúdo |
 | --- | --- |
-| [Manual de uso](guias/01-manual-de-uso.md) | Montagem, alimentação, instalação, ajuste do relógio e roteiro de testes |
-| [Guia de apresentação](guias/02-guia-de-apresentacao.md) | Roteiro de fala, demonstração e perguntas possíveis |
-| [Firmware](firmware/MonitorAr/MonitorAr.ino) | Sketch para abrir no Arduino IDE. A leitura dos sensores, a sinalização e o servidor ficam em [Monitor.cpp](firmware/MonitorAr/Monitor.cpp). Mantenha os arquivos da pasta juntos. |
-| [Configuração](firmware/MonitorAr/Config.h) | Pinos, rede e parâmetros ajustáveis |
-| [Dashboard](dashboard/index.html) | Código-fonte do painel em HTML, CSS e JavaScript |
+| [Manual de uso](guias/01-manual-de-uso.md) | Ligações, bibliotecas, gravação e teste |
+| [Guia visual](guias/03-guia-visual-de-montagem.pdf) | Ligações na bancada |
+| [Guia de apresentação](guias/02-guia-de-apresentacao.md) | Roteiro de demonstração |
+| [Firmware](firmware/MonitorAr/MonitorAr.ino) | Sketch da UNO R4 WiFi e arquivos relacionados |
+| [Configuração](firmware/MonitorAr/Config.h) | Pinos, Wi-Fi e faixa de temperatura |
+| [Dashboard](dashboard/index.html) | Código-fonte do painel |
 
-Se você editar o HTML, CSS ou JavaScript, rode `python3 ferramentas/gerar_dashboard.py` antes de gravar o firmware novamente. O arquivo `DashboardPage.h` já acompanha o projeto.
-
-A montagem de referência considera um **ESP32 DevKit com ESP32-WROOM**, um **TFT ILI9341 SPI de 2,4″** e um **RTC DS3231**. Confira os modelos e as tensões dos seus módulos no manual antes de ligar. As faixas exibidas usam a leitura instantânea de PM2.5 e servem à demonstração do trabalho.
+Depois de editar o painel, rode `python3 ferramentas/gerar_dashboard.py` na pasta do projeto e grave o sketch novamente. O arquivo gerado `DashboardPage.h` já acompanha o firmware.

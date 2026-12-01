@@ -1,81 +1,39 @@
-# Guia de apresentação — Monitor Ar
+# Guia de apresentação do Monitor Ar
 
-**Duração sugerida de 6 minutos, com demonstração.** Use a tabela como roteiro de fala. Se houver mais de uma pessoa, uma pode explicar montagem e sensores enquanto outra opera o painel.
+**Duração sugerida de 5 minutos.** A montagem usa uma Arduino UNO R4 WiFi, um sensor BME280 ou BMP280 e dois LEDs. Mostre qual sensor a placa detectou e o que cada leitura significa.
 
-## Antes de apresentar
+## Prepare a bancada
 
-- Ligue o ESP32 cedo para o PMS5003 estabilizar e o microSD gravar algumas linhas. Confira o horário no painel.
-- Conecte o computador de apresentação ao Wi-Fi **`MonitorAr-ESP32`**, senha **`monitorar32`**. Abra **[http://192.168.4.1/](http://192.168.4.1/)** e confirme que os números chegam.
-- Se a projeção depender da internet, teste a troca de rede antes ou deixe o painel no celular. A rede direta do ESP32 funciona localmente.
-- Tenha o [modo simulado](#plano-b) pronto no computador. Confira antes se o Python 3 está instalado.
+- Confira o sensor e o conversor de nível, quando necessário, com a placa desligada. Depois, ligue a Arduino por USB-C e confira a detecção no Monitor Serial a 115200 baud. [Guia visual](03-guia-visual-de-montagem.pdf) · [Manual de montagem](01-manual-de-uso.md#2-monte-o-circuito)
+- Conecte o aparelho de apresentação ao Wi-Fi **`MonitorAr-UNO-R4`**, com a senha **`monitorar123`**. Aguarde algumas leituras para preencher o gráfico. [Abrir o painel](http://192.168.4.1/)
+- Confira a temperatura do painel e o LED aceso. Com BME280, compare também a umidade no navegador com a leitura arredondada na matriz.
 
-## Roteiro de fala
+## Roteiro
 
-| Tempo | O que mostrar | Uma forma de explicar |
-| --- | --- | --- |
-| 0:00–0:45 | Protótipo e objetivo | “O Monitor Ar acompanha partículas suspensas no ar, temperatura e umidade. A ideia é observar como essas medidas variam em um ambiente e acessar os dados no celular.” |
-| 0:45–1:45 | Sensores, relógio e cartão | “O PMS5003 usa um laser e um ventilador interno. A luz espalhada pelas partículas ajuda o sensor a estimar as concentrações. O AM2302 mede temperatura e umidade. O relógio DS3231 fornece a hora, e o cartão guarda os registros.” |
-| 1:45–2:35 | Caminho dos dados | “O ESP32 recebe os dados do PMS5003 pela serial. Ele verifica o tamanho e a soma de verificação do pacote antes de usar os valores. Depois atualiza o display e envia a última leitura quando o navegador pede.” |
-| 2:35–4:20 | Painel ao vivo, LEDs e botão | “O painel consulta a placa a cada três segundos. Ele mostra três medidas de partículas em microgramas por metro cúbico, além da temperatura e umidade. PM2,5 determina a faixa, e o botão altera o estado do som.” |
-| 4:20–5:15 | Download do CSV | “A cada 15 segundos o monitor grava uma linha no cartão. Podemos baixar o arquivo enquanto o monitor está ligado e abrir as medições em uma planilha.” |
-| 5:15–6:00 | Limites e encerramento | “As faixas são didáticas e reagem à leitura do momento. Para avaliar a qualidade do ar segundo um padrão oficial, é preciso aplicar os critérios e tempos de média apropriados e validar a medição.” |
-
-Se precisar desenhar a arquitetura no quadro, use o esquema abaixo.
+| Tempo | O que mostrar |
+| --- | --- |
+| 0:00–0:45 | Apresente o objetivo. A placa acompanha temperatura e pressão. Com BME280, acompanha também a umidade relativa. |
+| 0:45–1:30 | Aponte A4/SDA e A5/SCL. Explique que SDA leva os dados, SCL marca o ritmo e o firmware identifica o sensor ao consultar o barramento I²C. |
+| 1:30–3:00 | Abra o painel e mostre modelo, grandezas e gráfico. Aponte a matriz integrada e diga se está exibindo umidade ou temperatura. |
+| 3:00–4:20 | Compare a temperatura com o LED. O verde acende entre 18 e 28 °C. Fora dessa faixa, acende o vermelho. Use o modo simulado para ilustrar o outro estado se a temperatura da sala permanecer estável. |
+| 4:20–5:00 | Resuma o caminho da leitura do sensor até o navegador e a diferença entre os dois modelos. |
 
 ```text
-PMS5003 ───────────┐
-AM2302 ────────────┼──► ESP32 ─┬──► TFT, LEDs e buzzer
-RTC DS3231 ────────┘           ├──► microSD (CSV)
-                               └──► Wi-Fi local ──► painel do navegador
+BME280 ou BMP280 ── I²C ──► UNO R4 WiFi ── Wi-Fi local ──► painel
+                                  ├──► matriz de LEDs
+                                  └──► LEDs verde e vermelho
 ```
-
-## Demonstração ao vivo
-
-1. Mostre no display da bancada a temperatura, a umidade e as partículas. Confira os mesmos campos no navegador. As atualizações podem aparecer em instantes diferentes.
-2. Aponte PM2,5 e a faixa atual. Mostre a unidade **µg/m³**, que indica microgramas de partículas por metro cúbico de ar. Explique os limiares do protótipo em 15 e 35 µg/m³.
-3. Mostre o gráfico sendo preenchido. Use a série de partículas como exemplo de como acompanhar a variação ao longo de alguns minutos. Se a concentração estiver estável, use a própria estabilidade como resultado observado.
-4. Pressione o botão e aponte no painel a mudança entre som habilitado e silenciado. Se houver faixa alta durante a apresentação, mostre também o efeito no buzzer. Se o sensor estiver em faixa baixa ou de atenção, explique a regra enquanto mostra o estado do botão. Use a simulação para ilustrar mudanças de faixa sem gerar fumaça ou poeira.
-5. Baixe o CSV e abra o arquivo. Localize a hora de uma amostra e o respectivo PM2,5. Mostre que o gráfico acompanha a sessão, enquanto o cartão guarda registros para consultar depois.
 
 ## Plano B
 
-Se faltar hardware ou a conexão cair, inicie a demonstração na pasta principal do projeto.
+Se o sensor ainda estiver fora da montagem ou a conexão cair, rode `python3 ferramentas/demo.py` na pasta do projeto. Abra a demonstração no mesmo computador e aponte o aviso de dados simulados antes de mostrar os gráficos. [Abrir a demonstração](http://127.0.0.1:8000/?demo=1)
 
-```bash
-python3 ferramentas/demo.py
-```
+## Perguntas frequentes
 
-Abra [127.0.0.1:8000/?demo=1](http://127.0.0.1:8000/?demo=1). Diga à turma que o painel está recebendo dados simulados do computador e aponte a identificação no topo da página. O exemplo percorre as três faixas em um ciclo de cerca de um minuto. Use as curvas e o CSV para explicar o fluxo do software. Mostre na bancada as peças já montadas e indique quais etapas ainda dependem do sensor ou de outros componentes.
+**Por que a umidade pode estar vazia?** O BMP280 fornece temperatura e pressão. A umidade relativa é uma grandeza adicional do BME280. Com um BME280 detectado e umidade indisponível, confira a leitura do sensor. [Ficha do BME280](https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bme280-ds002.pdf) · [Ficha do BMP280](https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp280-ds001.pdf)
 
-Se apenas o PMS5003 estiver ausente, também é possível mostrar ao vivo a temperatura e a umidade do AM2302 em uma aba. Na outra, use o simulado para exemplificar as leituras de partículas. Identifique a origem dos valores ao trocar de aba.
+**O que significam os LEDs?** Eles comparam a leitura de temperatura com a faixa de 18 a 28 °C escolhida para o projeto. Com a temperatura indisponível, ambos ficam apagados.
 
-## Perguntas que podem aparecer
+**O protótipo mede poeira?** As grandezas medidas são temperatura, pressão barométrica e, com o BME280, umidade relativa. A medição de partículas exigiria outro sensor.
 
-**O que significam PM1,0, PM2,5 e PM10?**  
-São medidas de concentração em massa para faixas associadas a diâmetros de até aproximadamente 1, 2,5 e 10 micrômetros. As partículas menores também se enquadram nas faixas maiores. Somar as três leituras duplicaria parte da contagem em massa. [Manual PMS5003 da Plantower](https://www.aqmd.gov/docs/default-source/aq-spec/resources-page/plantower-pms5003-manual_v2-3.pdf)
-
-**Por que usar PM2,5 no alerta?**  
-É a medida de partículas finas escolhida para acionar o aviso do protótipo. O painel mantém as três medidas para comparação.
-
-**Como o sensor mede poeira?**  
-O ventilador movimenta o ar pela câmara do sensor. O laser ilumina as partículas e o sensor estima tamanho e concentração a partir da luz espalhada. [Manual PMS5003 da Plantower](https://www.aqmd.gov/docs/default-source/aq-spec/resources-page/plantower-pms5003-manual_v2-3.pdf)
-
-**Precisa de internet?**  
-Basta conectar o aparelho ao Wi-Fi local do ESP32. A placa serve o painel e as leituras na mesma rede.
-
-**O que acontece se o cartão, o relógio ou o sensor falhar?**  
-O painel mantém os serviços e medições disponíveis. Se faltar o cartão, o download pode ficar indisponível. Se o relógio perder a hora, um registro pode ter o horário vazio e ainda guardar o tempo de funcionamento. Se o sensor de partículas perder comunicação, o painel indica indisponibilidade até voltar a ter leituras válidas.
-
-**Por que o número do monitor pode diferir de outro equipamento?**  
-Sensores ópticos estimam massa e suas leituras variam conforme as partículas e as condições do ambiente, como umidade. Para um estudo quantitativo, seria preciso comparar o protótipo lado a lado com um equipamento de referência. [Perguntas sobre sensores de ar da EPA](https://www.epa.gov/air-sensor-toolbox/frequent-questions-about-air-sensors)
-
-**Ele mede CO₂ ou gases?**  
-O PMS5003 mede partículas. O AM2302 complementa com temperatura e umidade. Uma medida de CO₂ exigiria um sensor específico.
-
-## Se for usar slides
-
-1. **Objetivo.** Foto do protótipo, título e uma frase sobre o que ele acompanha.
-2. **Montagem.** Sensores, ESP32, display, LEDs, RTC e cartão.
-3. **Fluxo de dados.** O caminho do sensor até o painel e o CSV.
-4. **Demonstração.** Abra o painel e mostre a leitura, o botão e o arquivo.
-5. **Resultados e limites.** Cite o que foi efetivamente testado no protótipo e indique o que ainda depende de montagem ou validação.
+**Precisa de internet?** Basta conectar o celular ou o computador à rede local da Arduino. Ela serve o painel e as leituras pelo Wi-Fi.

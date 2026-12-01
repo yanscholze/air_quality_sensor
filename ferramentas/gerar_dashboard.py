@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Empacota HTML, CSS e JavaScript no cabeçalho usado pelo ESP32."""
+"""Empacota HTML, CSS e JavaScript no cabeçalho do firmware."""
 
 import argparse
 import gzip
@@ -48,7 +48,7 @@ def make_header():
         "",
         "#include <Arduino.h>",
         "",
-        "static const uint8_t DASHBOARD_GZIP[] PROGMEM = {",
+        "static const uint8_t DASHBOARD_GZIP[] = {",
         *lines,
         "};",
         "",
